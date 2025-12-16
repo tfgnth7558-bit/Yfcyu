@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>마지막 열차는 도착하지 않았다</title>
+<style>
+body{
+  margin:0; background:#0f1020; color:#eee;
+  font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+#game{ max-width:900px; margin:auto; padding:20px; }
+#name{ font-weight:bold; color:#ffd369; margin-bottom:10px; }
+#text{ white-space:pre-line; line-height:1.8; min-height:200px; }
+.choice button{
+  width:100%; margin:6px 0; padding:12px;
+  background:#2c2f55; color:#fff; border:none;
+  font-size:16px;
+}
+.choice button:hover{ background:#444a88; }
+#status{ margin-bottom:15px; font-size:14px; color:#aaa; }
+</style>
+</head>
+
+<body>
+<div id="game">
+  <div id="status"></div>
+  <div id="name"></div>
+  <div id="text"></div>
+  <div class="choice" id="choices"></div>
+</div>
+
+<script>
+let state={
+ day:1,
+ hp:50,
+ money:100,
+ trust:{현상:0,승빈:0,민재:0},
+ clues:[],
+ scene:"intro"
+};
+
+const scenes={
+
+/* ===== 프롤로그 ===== */
+intro:{
+ name:"",
+ text:
+`사람들이 사라지는 역이 있다.
+열차는 도착하지 않고,
+시간만 반복되는 곳.
+
+세윤은
+그 역에 발이 묶였다.`,
+ choices:[
+  ["역으로 들어간다","start"]
+ ]
+},
+
+/* ===== 시작 ===== */
+start:{
+ name:"",
+ text:
+`안개 낀 역.
+밤 11시 59분.
+
+열차는 오지 않고,
+밤은 끝나지 않는다.`,
+ choices:[
+  ["역을 살펴본다","hyeon_1"],
+  ["벽의 그림을 본다","seung_1"],
+  ["낡은 서류를 살핀다","min_1"],
+  ["매점 불빛을 따라간다","night_store"]
+ ]
+},
+
+/* ===== 매점 (체력/돈) ===== */
+night_store:{
+ name:"",
+ text:
+`플랫폼 끝 작은 매점.
+커피 냄새가 난다.`,
+ choices:[
+  ["커피를 산다 (-💰20 / ❤️+10)","night_store_coffee"],
+  ["그냥 돌아간다","common"]
+ ]
+},
+night_store_coffee:{
+ name:"",
+ text:`쓴 커피가 몸을 깨운다.`,
+ effect(){ state.money-=20; state.hp+=10; },
+ choices:[
+  ["역으로 돌아간다","start"]
+ ]
+},
+
+/* ===== 현상 ===== */
+hyeon_1:{
+ name:"현상",
+ text:
+`“이 시간에 혼자면 위험해요.”`,
+ effect(){ state.trust.현상+=2; },
+ choices:[
+  ["믿는다","hyeon_2"],
+  ["의심한다","common"]
+ ]
+},
+hyeon_2:{
+ name:"현상",
+ text:
+`“이 역엔 기록되지 않은 일이 많아요.”`,
+ effect(){ state.clues.push("기록"); state.trust.현상+=2; },
+ choices:[
+  ["손을 붙잡는다","crossing_paths"],
+  ["거리를 둔다","common"]
+ ]
+},
+
+/* ===== 승빈 ===== */
+seung_1:{
+ name:"승빈",
+ text:
+`“이 밤, 꽤 예쁘지 않아?”`,
+ effect(){ state.trust.승빈+=2; },
+ choices:[
+  ["웃는다","seung_2"],
+  ["이유를 묻는다","common"]
+ ]
+},
+seung_2:{
+ name:"승빈",
+ text:
+`“완성 못 한 그림 같아서 좋아.”`,
+ effect(){ state.trust.승빈+=2; },
+ choices:[
+  ["곁에 선다","crossing_paths"],
+  ["아무 말도 안 한다","common"]
+ ]
+},
+
+/* ===== 민재 ===== */
+min_1:{
+ name:"민재",
+ text:
+`“이 역은 말이 안 돼.”`,
+ effect(){ state.trust.민재+=2; },
+ choices:[
+  ["같이 분석한다","min_2"],
+  ["감정을 묻는다","common"]
+ ]
+},
+min_2:{
+ name:"민재",
+ text:
+`“…근데 넌 신경 쓰여.”`,
+ effect(){ state.trust.민재+=2; state.clues.push("구조"); },
+ choices:[
+  ["눈을 마주친다","crossing_paths"],
+  ["대화를 끝낸다","common"]
+ ]
+},
+
+/* ===== 삼자 대면 ===== */
+crossing_paths:{
+ name:"",
+ text:
+`세 사람이 동시에 마주친다.
+공기가 팽팽하다.`,
+ choices:[
+  ["현상 옆에 선다","cross_hyeon"],
+  ["승빈을 본다","cross_seung"],
+  ["민재를 본다","cross_min"]
+ ]
+},
+cross_hyeon:{
+ name:"",
+ text:`현상은 말없이 세윤을 가린다.`,
+ effect(){ state.trust.현상++; state.trust.민재--; },
+ choices:[["자리를 벗어난다","alone_night"]]
+},
+cross_seung:{
+ name:"",
+ text:`승빈은 웃지만 눈은 날카롭다.`,
+ effect(){ state.trust.승빈++; },
+ choices:[["자리를 벗어난다","alone_night"]]
+},
+cross_min:{
+ name:"",
+ text:`“왜 항상 그 둘이랑 있어?”`,
+ effect(){ state.trust.민재++; },
+ choices:[["아무 말도 안 한다","alone_night"]]
+},
+
+/* ===== 혼자 남은 밤 ===== */
+alone_night:{
+ name:"",
+ text:
+`모두 흩어지고
+세윤만 남는다.`,
+ choices:[
+  ["방송실을 찾는다","alone_radio"],
+  ["그 자리에 앉는다","common"]
+ ]
+},
+alone_radio:{
+ name:"",
+ text:
+`이 밤은
+누군가 설계했다.`,
+ effect(){ state.clues.push("선택"); },
+ choices:[
+  ["숨을 고른다","triangle"]
+ ]
+},
+
+/* ===== 분기 ===== */
+triangle:{
+ name:"",
+ text:
+`선택의 시간.`,
+ choices:[
+  ["현상","ending_A"],
+  ["승빈","ending_B"],
+  ["민재","ending_C"],
+  ["아무도 선택하지 않는다","ending_S"]
+ ]
+},
+
+common:{
+ name:"",
+ text:`밤은 계속된다.`,
+ choices:[["다시 역으로","start"]]
+},
+
+/* ===== 엔딩 ===== */
+ending_A:{
+ name:"",
+ text:
+`현상은 조용히 말했다.
+
+“지금이 아니면
+평생 말 못 할 것 같아서.”
+
+열차가 움직인다.`,
+ choices:[["끝","end"]]
+},
+ending_B:{
+ name:"",
+ text:
+`승빈은 웃으며 말했다.
+
+“너가
+내 결말이야.”`,
+ choices:[["끝","end"]]
+},
+ending_C:{
+ name:"",
+ text:
+`민재는 감정을 숨기지 못했다.
+
+“질투했어.
+너가 너무 소중해서.”`,
+ choices:[["끝","end"]]
+},
+ending_S:{
+ name:"",
+ text:
+`세윤은
+스스로를 선택했다.
+
+열차는 그녀를 태웠다.`,
+ choices:[["끝","end"]]
+},
+
+end:{
+ name:"",
+ text:"THE END",
+ choices:[]
+}
+
+};
+
+function render(){
+ const s=scenes[state.scene];
+ document.getElementById("name").innerText=s.name;
+ document.getElementById("text").innerText=
+  typeof s.text==="function"?s.text():s.text;
+ document.getElementById("status").innerText=
+  `Day ${state.day} | ❤️${state.hp} | 💰${state.money}
+현상:${state.trust.현상} 승빈:${state.trust.승빈} 민재:${state.trust.민재}`;
+ const c=document.getElementById("choices");
+ c.innerHTML="";
+ if(s.effect) s.effect();
+ s.choices.forEach(ch=>{
+  const b=document.createElement("button");
+  b.innerText=ch[0];
+  b.onclick=()=>{ state.scene=ch[1]; render(); };
+  c.appendChild(b);
+ });
+}
+render();
+</script>
+</body>
+</html>
